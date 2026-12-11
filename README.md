@@ -10,3 +10,9 @@ Three factors—progress, running_mean, running_std—are random values for the 
 2. The reason CrossQ uses BatchRenorm instead of BatchNorm is to apply the running trend and avoid being heavily affected by spike values. The BatchNorm-normalized value is normalized once more with `ratio` and `differ`. During eval, because it is common to receive only one sample in a batch, the unnormalized value is normalized directly using the stored running values.
 
 3. `ratio_max` and `differ_max` are used to prevent extreme values, while warmup_steps gradually expands the allowed range as training progresses because running values are not accurate early on. Computing `ratio` and `differ` uses division and subtraction between batch and running values to apply the running trend.
+
+## Experiments
+Ran on HalfCheetah-v5 for a maximum of 100,000 steps.
+### train() & eval()
+It is important to set `train()` and `eval()` properly because BatchRenorm's running values are updated whenever it runs in training mode, even outside of gradient update steps. So while it seems natural to use `eval()` outside actual update steps, not setting `eval()` during environment interaction resulted in higher scores. With a batch size of 1, `batch_var` and `x - batch_mean` become 0, making `x_norm` 0 as well, which should distort action sampling. Despite this point, I think the reason it resulted in higher scores is that it might have acted like exploration in the early stages, though it remains unclear and needs more testing and research across several seeds.
+
