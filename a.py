@@ -1,3 +1,59 @@
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.tensorboard import SummaryWriter 
+
+
+class BatchRenorm1d(nn.Module):
+    def __init__(self, num_features, eps=1e-5, momentum=0.01, ratio_max=3.0, differ_max=5.0, warmup_steps=100_000):
+        super().__init__()
+        self.num_features = num_features
+        self.eps = eps
+        self.momentum = momentum
+        self.ratio_max = ratio_max
+        self.differ_max = differ_max
+        self.warmup_steps = warmup_steps
+
+        self.weight = nn.Parameter(torch.ones(num_features))
+        self.bias = nn.Parameter(torch.zeros(num_features))
+
+        self.register_buffer("running_mean", torch.zeros(num_features))
+        self.register_buffer("running_var", torch.ones(num_features))
+        self.register_buffer("update_step", torch.tensor(0, dtype=torch.long))
+
+    def forward(self, x):
+        if self.training:
+            batch_mean = x.mean(dim=0)
+            batch_var = x.var(dim=0, correction=0)
+            x_norm = (x - batch_mean) / torch.sqrt(batch_var + self.eps)
+
+            with torch.no_grad():
+                running_std = torch.sqrt(self.running_var + self.eps)
+                batch_std = torch.sqrt(batch_var + self.eps)
+
+                if self.warmup_steps > 0:
+                    progress = min(1.0, float(self.update_step.item()) / float(self.warmup_steps))
+                else:
+                    progress = 1.0
+
+                r_max = 1.0 + progress * (self.ratio_max - 1.0)
+                d_max = progress * self.differ_max
+
+                ratio = torch.clamp(batch_std / running_std, 1.0 / r_max, r_max)
+                differ = torch.clamp((batch_mean - self.running_mean) / running_std, -d_max, d_max)
+
+                self.running_mean = (1.0 - self.momentum) * self.running_mean + self.momentum * batch_mean
+                self.running_var = (1.0 - self.momentum) * self.running_var + self.momentum * batch_var
+                self.update_step += 1
+
+            x_norm = x_norm * ratio + differ
+        else:
+            x_norm = (x - self.running_mean) / torch.sqrt(self.running_var + self.eps)
+
+        return self.weight * x_norm + self.bias
+
+                       
 class Actor(nn.Module):
     def __init__(self, state_dim, action_dim, hidden_dim=256):
         super().__init__()
