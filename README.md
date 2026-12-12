@@ -13,6 +13,8 @@ Three factors—progress, running_mean, running_std—are random values for the 
 
 ## Experiments
 Ran on HalfCheetah-v5 for a maximum of 100,000 steps.
-### train() & eval()
+### train() vs eval() in Environment Interaction
 It is important to set `train()` and `eval()` properly because BatchRenorm's running values are updated whenever it runs in training mode, even outside of gradient update steps. So while it seems natural to use `eval()` outside actual update steps, not setting `eval()` during environment interaction resulted in higher scores. With a batch size of 1, `batch_var` and `x - batch_mean` become 0, making `x_norm` 0 as well, which should distort action sampling. Despite this point, I think the reason it resulted in higher scores is that it might have acted like exploration in the early stages, though it remains unclear and needs more testing and research across several seeds.
 
+### BatchRenorm & Activation Order
+It is also important to set BatchRenorm order properly, and there are two choices: applying it before or after the activation. Both worked, but doing so after activation achieved a higher score. I think this is because `BatchRenorm->activation` let the zero-centered mean rise again, whereas `activation->BatchRenorm` enforces zero mean at the end, helping better prevent value growth in CrossQ, where there is no target network and the critic uses its own predictions as targets.
