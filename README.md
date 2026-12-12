@@ -19,6 +19,9 @@ It is important to set `train()` and `eval()` properly because BatchRenorm's run
 ### BatchRenorm & Activation Order
 It is also important to set BatchRenorm order properly, and there are two choices: applying it before or after the activation. Both worked, but doing so after activation achieved a higher score. I think this is because `BatchRenorm->activation` let the zero-centered mean rise again, whereas `activation->BatchRenorm` enforces zero mean at the end, helping better prevent value growth in CrossQ, where there is no target network and the critic uses its own predictions as targets.
 
+### Policy Delay 1 vs 3 
+I compared both, and delay 1 got higher scores than delay 3 in max 100,000 steps. I think this is because delay 1 updates the actor more often, so it makes sense that it gets higher scores in the early to mid stages, whereas if training runs longer into later stages, having more critic updates gives a more accurate critic for the actor to learn from, making delay 3 more advantageous. In particular, if the critic width is increased, there are more parameters to adjust, making this effect even stronger.
+
 ### Critic Width 256 vs 512
 In the paper, it uses critic width 2048, but it took too long to experiment with, so I compared 256 and 512 instead. Width 256 reached over 6,000 points and performed similarly to TQC (automatic adjustment that I previously implemented), whereas increasing it to 512 reached 7,000 points, outperforming both SAC and TQC. I think this is because without a slowly moving target network, learning can happen faster, and BatchRenorm keeps value ranges consistent, helping prevent explosion and overfitting even when increasing the critic width, so making the critic wider allows learning more expressive representations. However, increasing the actor width would slow down inference and make exploration harder due to overfitting, so keeping it smaller makes more sense.
 
