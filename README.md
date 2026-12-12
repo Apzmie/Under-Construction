@@ -18,3 +18,6 @@ It is important to set `train()` and `eval()` properly because BatchRenorm's run
 
 ### BatchRenorm & Activation Order
 It is also important to set BatchRenorm order properly, and there are two choices: applying it before or after the activation. Both worked, but doing so after activation achieved a higher score. I think this is because `BatchRenorm->activation` let the zero-centered mean rise again, whereas `activation->BatchRenorm` enforces zero mean at the end, helping better prevent value growth in CrossQ, where there is no target network and the critic uses its own predictions as targets.
+
+### Critic Width 256 vs 512
+In the paper, it uses critic width 2048, but it took too long to experiment with, so I compared 256 and 512 instead. Width 256 reached over 6,000 points and performed similarly to TQC (automatic adjustment that I previously implemented), whereas increasing it to 512 reached 7,000 points, outperforming both SAC and TQC.
