@@ -1,4 +1,6 @@
 # Under-Construction
+CrossQ — [*CROSSQ: BATCH NORMALIZATION IN DEEP REINFORCEMENT LEARNING FOR GREATER SAMPLE EFFICIENCY AND SIMPLICITY*](https://arxiv.org/pdf/1902.05605)<br>
+CrossQ+WeightNorm — [*Scaling Off-Policy Reinforcement Learning with Batch and Weight Normalization*](https://arxiv.org/pdf/2502.07523)
 
 ## BatchRenorm
 Three factors—progress, running_mean, running_std—are random values for the example.
@@ -30,4 +32,4 @@ I wondered if combining CrossQ with TQC to mitigate Q-value over- and underestim
 
 ### WeightNorm
 <img src="images/weightnorm.png" alt="weightnorm" width="200">
-The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher UTDs, and it reached 7,000 points when I tried it with width 256 and UTD 2. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high UTDs, and larger width and higher UTD with WeightNorm might reach an even higher score.
+The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher UTDs. In my experiments with width 256, the score at UTD 1 was similar to without WeightNorm, but it reached 7,000 points at UTD 2, which is higher. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high UTDs, and larger width and higher UTD with WeightNorm might reach an even higher score.
