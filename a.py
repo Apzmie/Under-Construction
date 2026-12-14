@@ -53,13 +53,42 @@ class BatchRenorm1d(nn.Module):
 
         return self.weight * x_norm + self.bias
 
-                       
+
+class WeightNormLinear(nn.Module):
+    def __init__(self, in_features, out_features, bias=True, eps=1e-8):
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features
+        self.eps = eps
+        
+        self.weight_v = nn.Parameter(torch.empty(out_features, in_features))
+        nn.init.kaiming_uniform_(self.weight_v, a=np.sqrt(5))
+        
+        with torch.no_grad():
+            init_norm = torch.linalg.norm(self.weight_v, dim=1, keepdim=True)
+            
+        self.weight_g = nn.Parameter(init_norm.clone())
+        
+        if bias:
+            self.bias = nn.Parameter(torch.empty(out_features))
+            bound = 1 / np.sqrt(in_features)
+            nn.init.uniform_(self.bias, -bound, bound)
+        else:
+            self.register_parameter("bias", None)
+            
+    def forward(self, x):
+        v_norm = torch.linalg.norm(self.weight_v, dim=1, keepdim=True)
+        w = self.weight_g * (self.weight_v / (v_norm + self.eps))
+        
+        return F.linear(x, w, self.bias)
+     
+                               
 class Actor(nn.Module):
     def __init__(self, state_dim, action_dim, hidden_dim=256):
         super().__init__()
-        self.fc1 = nn.Linear(state_dim, hidden_dim)
+        self.fc1 = WeightNormLinear(state_dim, hidden_dim)
         self.brn1 = BatchRenorm1d(hidden_dim)
-        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
+        self.fc2 = WeightNormLinear(hidden_dim, hidden_dim)
         self.brn2 = BatchRenorm1d(hidden_dim)
         self.mean = nn.Linear(hidden_dim, action_dim)
         self.log_std = nn.Linear(hidden_dim, action_dim)
@@ -97,9 +126,9 @@ class Actor(nn.Module):
 class Critic(nn.Module):
     def __init__(self, state_dim, action_dim, hidden_dim=256):
         super().__init__()
-        self.fc1 = nn.Linear(state_dim + action_dim, hidden_dim)
+        self.fc1 = WeightNormLinear(state_dim + action_dim, hidden_dim)
         self.brn1 = BatchRenorm1d(hidden_dim)
-        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
+        self.fc2 = WeightNormLinear(hidden_dim, hidden_dim)
         self.brn2 = BatchRenorm1d(hidden_dim)
         self.q = nn.Linear(hidden_dim, 1)
         
@@ -113,21 +142,42 @@ class Critic(nn.Module):
         return q
         
         
+def make_split_decay_optimizer(model, lr, wn_decay=0.0, other_decay=1e-2):
+    wn_params = []
+    other_params = []
+
+    for name, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if name.startswith(("fc1.", "fc2.")):
+            wn_params.append(param)
+        else:
+            other_params.append(param)
+
+    return torch.optim.AdamW(
+        [
+            {"params": wn_params, "weight_decay": wn_decay},
+            {"params": other_params, "weight_decay": other_decay},
+        ],
+        lr=lr,
+    )
+
+
 class Agent:
     def __init__(self, state_dim, action_dim, lr=3e-4, policy_delay=1):
         self.actor = Actor(state_dim, action_dim)
         self.critic1 = Critic(state_dim, action_dim)
         self.critic2 = Critic(state_dim, action_dim)
-        
-        self.actor_optimizer = torch.optim.AdamW(self.actor.parameters(), lr=lr)
-        self.critic1_optimizer = torch.optim.AdamW(self.critic1.parameters(), lr=lr)
-        self.critic2_optimizer = torch.optim.AdamW(self.critic2.parameters(), lr=lr)
+
+        self.actor_optimizer = make_split_decay_optimizer(self.actor, lr=lr)
+        self.critic1_optimizer = make_split_decay_optimizer(self.critic1, lr=lr)
+        self.critic2_optimizer = make_split_decay_optimizer(self.critic2, lr=lr)
 
         self.log_alpha = nn.Parameter(torch.zeros(1))
         self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=lr)
-        
+
         self.target_entropy = -action_dim
-        
+
         self.policy_delay = policy_delay
         self.update_step = 0
 
