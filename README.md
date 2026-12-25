@@ -1,4 +1,6 @@
-# Under-Construction
+## Introduction
+Target network has been taken for granted as an essential component for the critic in reinforcement learning because the critic's update target includes its own predicted value. However, CrossQ shows that it can achieve higher sample efficiency than SAC even without a target network by applying two factors: BatchRenorm and `(current, next)` concatenation as the critic input. Adding BatchRenorm makes middle values of network small, reducing the final output magnitude and preventing divergence without a target network. To normalize the current and next batches uniformly, they are concatenated before being passed to the critic. While activation functions like sigmoid or tanh can also make middle values small, values become similar as their magnitude grows, causing vanishing gradients. However, BatchRenorm preserves relative scale differences, avoiding vanishing gradients.
+
 CrossQ — [*CROSSQ: BATCH NORMALIZATION IN DEEP REINFORCEMENT LEARNING FOR GREATER SAMPLE EFFICIENCY AND SIMPLICITY*](https://arxiv.org/pdf/1902.05605)<br>
 CrossQ+WeightNorm — [*Scaling Off-Policy Reinforcement Learning with Batch and Weight Normalization*](https://arxiv.org/pdf/2502.07523)
 
@@ -33,3 +35,7 @@ I wondered if combining CrossQ with TQC to mitigate Q-value over- and underestim
 ### WeightNorm
 <img src="images/weightnorm.png" alt="weightnorm" width="200">
 The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher UTDs. In my experiments with width 256, the score at UTD 1 was similar to without WeightNorm, but it reached 7,000 points at UTD 2, which is higher. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high UTDs, and larger width and higher UTD with WeightNorm might reach an even higher score.
+
+## Training Progress
+
+## Conclusion
