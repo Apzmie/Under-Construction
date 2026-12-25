@@ -39,5 +39,9 @@ I wondered if combining CrossQ with TQC to mitigate Q-value over- and underestim
 The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher UTDs. In my experiments with width 256, the score at UTD 1 was similar to without WeightNorm, but it reached 7,000 points at UTD 2, which is higher. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high UTDs, and larger width and higher UTD with WeightNorm might reach an even higher score.
 
 ## Training Progress
+![plot](images/plot.png)
+This was conducted on a Unity task where TwoArm keeps a ball moving without falling. The monitored components are the same as in SAC, and the test reward increased without any problems.
+
+I think the critic loss fluctuated slightly early on because I set `next_state` to 0 at termination and the ball fell a lot at first, making `next_state` 0 in `cat([state, next_state])`, which made batch normalization inaccurate for the actual situation. Nevertheless, I think training progressed well due to `warmup_steps` in BatchRenorm preventing outlier values, and even without it, training might have progressed well because appropriate gradient signals still remained, so it would have just caused a slight misunderstanding and not been a problem.
 
 ## Conclusion
