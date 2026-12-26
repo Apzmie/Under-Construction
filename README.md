@@ -1,7 +1,7 @@
 ## Introduction
 Target network has been taken for granted as an essential component for the critic in reinforcement learning because the critic's update target includes its own predicted value. However, CrossQ shows that it enables faster learning than SAC even without a target network by applying two factors: BatchRenorm and `(current, next)` concatenation as the critic input. Adding BatchRenorm makes middle values of the network small, reducing the final output magnitude and preventing divergence without a target network. To normalize the current and next batches uniformly, they are concatenated before being passed to the critic. While activation functions like sigmoid or tanh can also make middle values small, values become similar as their magnitude grows, causing vanishing gradients. However, BatchRenorm preserves relative scale differences, avoiding vanishing gradients. Therefore, without such a slowly updated target network, CrossQ—which crosses current and next inputs to compute Q-values—can learn faster.
 
-CrossQ also shows that increasing critic width enables faster learning because BatchRenorm prevents overfitting while a wider critic can capture a broader range of situations. Moreover, CrossQ shows that increasing UTD (Update-To-Data ratio) with WeightNorm enables faster learning because higher UTD without WeightNorm allows weights to grow and overfit even with BatchRenorm, whereas pairing BatchRenorm with WeightNorm cancels out WeightNorm's magnitude component.
+CrossQ also shows that increasing critic width enables faster learning because BatchRenorm prevents overfitting while a wider critic can capture a broader range of situations. Moreover, CrossQ shows that increasing updates-per-step with WeightNorm enables faster learning because higher updates-per-step without WeightNorm allows weights to grow and overfit even with BatchRenorm, whereas pairing BatchRenorm with WeightNorm cancels out WeightNorm's magnitude component.
 
 CrossQ — [*CROSSQ: BATCH NORMALIZATION IN DEEP REINFORCEMENT LEARNING FOR GREATER SAMPLE EFFICIENCY AND SIMPLICITY*](https://arxiv.org/pdf/1902.05605)<br>
 CrossQ+WeightNorm — [*Scaling Off-Policy Reinforcement Learning with Batch and Weight Normalization*](https://arxiv.org/pdf/2502.07523)
@@ -36,12 +36,15 @@ I wondered if combining CrossQ with TQC to mitigate Q-value over- and underestim
 
 ### WeightNorm
 <img src="images/weightnorm.png" alt="weightnorm" width="200">
-The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher UTDs. In my experiments with width 256, the score at UTD 1 was similar to without WeightNorm, but it reached 7,000 points at UTD 2, which is higher. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high UTDs, and larger width and higher UTD with WeightNorm might reach an even higher score.
+The follow-up paper shows that adding WeightNorm allows CrossQ to work well at higher updates-per-step. In my experiments with width 256, the score at updates-per-step 1 was similar to without WeightNorm, but it reached 7,000 points at updates-per-step 2, which is higher. WeightNorm is a method that separates weight magnitude and direction to learn them independently. Putting WeightNorm before BatchRenorm makes the weight magnitude cancel out with BatchRenorm's std due to division, so only the direction affects the output, removing any reason for weights to grow. This solves the prior problem of large weight norms diminishing update effectiveness with high updates-per-step, and larger width and higher updates-per-step with WeightNorm might reach an even higher score.
 
 ## Training Progress
 ![plot](images/plot.png)
-This was conducted on a Unity task where TwoArm keeps a ball moving without falling. The monitored components are the same as in SAC, and the test reward increased without any problems.
+This was conducted with critic width 512 and updates-per-step 2 on a Unity task where TwoArm keeps a ball moving without falling. The monitored components are the same as in SAC, and the test reward increased without any problems.
 
 I think the critic loss fluctuated slightly early on because I set `next_state` to 0 at termination and the ball fell a lot at first, making `next_state` 0 in `cat([state, next_state])`, which made batch normalization inaccurate for the actual situation. Nevertheless, I think training progressed well due to `warmup_steps` in BatchRenorm preventing outlier values, and even without it, training might have progressed well because appropriate gradient signals still remained, so it would have just caused a slight misunderstanding and not been a problem.
 
 ## Conclusion
+CrossQ is a novel approach that shows better performance without target network, while even enabling scalability. Of course, PPO is also an algorithm without a target network, but 
+
+By the way,
