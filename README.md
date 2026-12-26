@@ -6,6 +6,8 @@ CrossQ also shows that increasing critic width enables faster learning because B
 CrossQ — [*CROSSQ: BATCH NORMALIZATION IN DEEP REINFORCEMENT LEARNING FOR GREATER SAMPLE EFFICIENCY AND SIMPLICITY*](https://arxiv.org/pdf/1902.05605)<br>
 CrossQ+WeightNorm — [*Scaling Off-Policy Reinforcement Learning with Batch and Weight Normalization*](https://arxiv.org/pdf/2502.07523)
 
+<img src="images/twoarm.png" alt="twoarm" width="300">
+
 ## BatchRenorm
 Three factors—progress, running_mean, running_std—are random values for the example.
 
@@ -47,4 +49,4 @@ I think the critic loss fluctuated slightly early on because I set `next_state` 
 ## Conclusion
 PPO is also an algorithm without a target network that uses its own predicted values to compute the critic target, but it does not use past data and uses only current data that is time-continuous, making a target network unnecessary. However, in methods that use past data, data sampled from replay buffer are not time-continuous, so even a more experienced critic can predict inaccurate next-state values for early data due to forgetting, making a target network necessary. Despite this, CrossQ—which reuses past data—shows better performance without a target network and even enables scalability, making it a novel approach.
 
-By the way,
+By the way, my original plan was OneArm pick-and-place in Unity, but I encountered a problem: gripping the object tightly with two fingers causes overlapping, and gripping it lightly can lift it, but moving the arm sends it flying due to inertia. I think this is because Unity's physics calculations are not precise enough to manipulate objects, as its primary focus is game development. Although there are probably ways to make it work, I did not feel the need to spend time finding and trying them in Unity, so I just skipped it. 
